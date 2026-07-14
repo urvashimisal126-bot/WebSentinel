@@ -1,0 +1,264 @@
+{% extends "base.html" %}
+
+{% block title %}Security Dashboard — WebSentinel{% endblock %}
+
+{% block active_dashboard %}active{% endblock %}
+
+{% block styles %}
+<style>
+  /* ── Dashboard Layout ───────────────────────── */
+  .dashboard-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 40px;
+    flex-wrap: wrap;
+    gap: 16px;
+  }
+  .dashboard-title-area h1 { font-size: var(--fs-h2); margin-bottom: 6px; }
+  .dashboard-subtitle { color: var(--text-secondary); font-size: var(--fs-small); display: flex; align-items: center; gap: 10px; }
+  .scheduler-badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: rgba(14, 159, 110, 0.10); border: 1px solid rgba(14, 159, 110, 0.25);
+    color: #0E9F6E; padding: 3px 10px; border-radius: 999px;
+    font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em;
+  }
+  .scheduler-badge .dot {
+    width: 6px; height: 6px; border-radius: 50%; background: #0E9F6E;
+    animation: pulse-green 1.8s ease-in-out infinite;
+  }
+  @keyframes pulse-green {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.4; transform: scale(0.7); }
+  }
+  .dashboard-header-actions { display: flex; gap: 16px; }
+
+  /* ── Stat Cards ─────────────────────────────── */
+  .stat-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 24px; margin-bottom: 40px;
+  }
+  .stat-card { padding: 24px; }
+  .stat-card-val { font-size: 36px; font-weight: 800; margin-bottom: 4px; }
+  .stat-card-lbl {
+    color: var(--text-muted); font-size: var(--fs-label); font-weight: var(--fw-semi);
+    text-transform: uppercase; letter-spacing: var(--ls-label);
+  }
+
+  /* ── Sites Table ────────────────────────────── */
+  .sites-card { margin-bottom: 40px; }
+  .sites-card-title { font-size: var(--fs-h3); margin-bottom: 20px; }
+  .empty-state { text-align: center; padding: 60px 20px; color: var(--text-muted); }
+  .empty-state p { margin-bottom: 20px; font-size: var(--fs-small); }
+  .action-group { display: flex; gap: 8px; }
+  .incidents-card { margin-top: 40px; }
+
+  /* ── Next Scan Countdown ────────────────────── */
+  .countdown-cell {
+    font-variant-numeric: tabular-nums;
+    font-size: 13px;
+  }
+  .countdown-chip {
+    display: inline-flex; align-items: center; gap: 5px;
+    background: rgba(255, 138, 0, 0.08);
+    border: 1px solid rgba(255, 138, 0, 0.2);
+    color: #FF8A00; padding: 3px 8px; border-radius: 6px;
+    font-size: 12px; font-weight: 600;
+  }
+  .countdown-chip.imminent {
+    background: rgba(255, 46, 99, 0.12);
+    border-color: rgba(255, 46, 99, 0.3);
+    color: #FF2E63;
+    animation: flash-chip 0.8s ease-in-out infinite alternate;
+  }
+  @keyframes flash-chip { from { opacity: 1; } to { opacity: 0.5; } }
+
+  /* ── Alert Toast System ─────────────────────── */
+  #toast-container {
+    position: fixed; top: 80px; right: 24px;
+    z-index: 9999; display: flex; flex-direction: column; gap: 12px;
+    pointer-events: none;
+  }
+  .toast {
+    pointer-events: all;
+    min-width: 320px; max-width: 400px;
+    background: rgba(10, 10, 10, 0.95);
+    border: 1px solid rgba(255, 46, 99, 0.45);
+    border-radius: 14px; padding: 16px 20px;
+    box-shadow: 0 8px 40px rgba(255, 0, 122, 0.25);
+    display: flex; align-items: flex-start; gap: 14px;
+    backdrop-filter: blur(20px);
+    animation: toast-in 0.35s cubic-bezier(0.34,1.56,0.64,1) both;
+  }
+  .toast.toast-exit { animation: toast-out 0.3s ease forwards; }
+  @keyframes toast-in {
+    from { opacity: 0; transform: translateX(60px) scale(0.9); }
+    to   { opacity: 1; transform: translateX(0) scale(1); }
+  }
+  @keyframes toast-out {
+    from { opacity: 1; transform: translateX(0); }
+    to   { opacity: 0; transform: translateX(80px); }
+  }
+  .toast-icon {
+    flex-shrink: 0; width: 36px; height: 36px; border-radius: 50%;
+    background: rgba(255, 46, 99, 0.15); border: 1px solid rgba(255, 46, 99, 0.35);
+    display: flex; align-items: center; justify-content: center;
+    color: #FF2E63;
+  }
+  .toast-body { flex: 1; }
+  .toast-title { font-weight: 700; font-size: 14px; margin-bottom: 4px; color: #fff; }
+  .toast-msg { font-size: 12px; color: var(--text-muted); line-height: 1.5; }
+  .toast-link {
+    display: inline-block; margin-top: 8px;
+    color: #FF8A00; font-size: 12px; font-weight: 600;
+    text-decoration: none; border-bottom: 1px solid rgba(255, 138, 0, 0.3);
+  }
+  .toast-close {
+    flex-shrink: 0; background: none; border: none; color: var(--text-muted);
+    cursor: pointer; font-size: 18px; line-height: 1; padding: 0;
+    transition: color 0.2s;
+  }
+  .toast-close:hover { color: #fff; }
+
+  /* ── Styled Modal Dialog ────────────────────── */
+  .ws-overlay {
+    position: fixed; inset: 0; z-index: 8888;
+    background: rgba(0,0,0,0.7); backdrop-filter: blur(6px);
+    display: flex; align-items: center; justify-content: center;
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.2s ease;
+  }
+  .ws-overlay.open { opacity: 1; pointer-events: all; }
+  .ws-modal {
+    background: #0c0c0c; border: 1px solid rgba(255,255,255,0.07);
+    border-radius: 20px; padding: 36px; max-width: 440px; width: 90%;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.8);
+    transform: scale(0.92); transition: transform 0.25s cubic-bezier(0.34,1.56,0.64,1);
+  }
+  .ws-overlay.open .ws-modal { transform: scale(1); }
+  .ws-modal-icon {
+    width: 52px; height: 52px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    margin-bottom: 20px; font-size: 22px;
+  }
+  .ws-modal-icon.danger { background: rgba(255,46,99,0.15); border: 1px solid rgba(255,46,99,0.3); }
+  .ws-modal-icon.restore { background: rgba(14,159,110,0.15); border: 1px solid rgba(14,159,110,0.3); }
+  .ws-modal h3 { font-size: 18px; font-weight: 800; margin-bottom: 10px; }
+  .ws-modal p { color: var(--text-muted); font-size: 14px; line-height: 1.6; margin-bottom: 24px; }
+  .ws-modal-actions { display: flex; gap: 12px; justify-content: flex-end; }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<!-- ── Global Alert Toast Container ── -->
+<div id="toast-container"></div>
+
+<!-- ── Styled Confirm Modal ── -->
+<div id="ws-overlay" class="ws-overlay" onclick="closeModal()">
+  <div class="ws-modal" onclick="event.stopPropagation()">
+    <div class="ws-modal-icon restore" id="modal-icon">🔄</div>
+    <h3 id="modal-title">Confirm Action</h3>
+    <p id="modal-body">Are you sure?</p>
+    <div class="ws-modal-actions">
+      <button class="btn-ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn-primary" id="modal-confirm-btn" onclick="confirmModalAction()">Confirm</button>
+    </div>
+  </div>
+</div>
+
+<div class="dashboard-header">
+  <div class="dashboard-title-area">
+    <h1>Security Dashboard</h1>
+    <div class="dashboard-subtitle">
+      <span id="dashboard-subtitle">Initializing WebSentinel engine...</span>
+      <span class="scheduler-badge" id="scheduler-badge" style="display:none;">
+        <span class="dot"></span>Scheduler Active
+      </span>
+    </div>
+  </div>
+  <div class="dashboard-header-actions">
+    <button class="btn-ghost" id="btn-scan-all" onclick="scanAllSites()">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>
+      Scan All Sites
+    </button>
+    <a href="/add" class="btn-primary">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      Add Site
+    </a>
+  </div>
+</div>
+
+<!-- ── Stat Cards ── -->
+<div class="stat-grid">
+  <div class="card stat-card" id="card-total-sites">
+    <div class="stat-card-val gradient-text" id="val-total-sites">0</div>
+    <div class="stat-card-lbl">Total Sites Monitored</div>
+  </div>
+  <div class="card stat-card" id="card-active-alerts">
+    <div class="stat-card-val" id="val-active-alerts" style="color: var(--status-alert);">0</div>
+    <div class="stat-card-lbl">Active Defacements</div>
+  </div>
+  <div class="card stat-card" id="card-scans-today">
+    <div class="stat-card-val" id="val-scans-today" style="color: var(--status-scan);">0</div>
+    <div class="stat-card-lbl">Scans Completed Today</div>
+  </div>
+  <div class="card stat-card" id="card-resolved-incidents">
+    <div class="stat-card-val" id="val-resolved-incidents" style="color: var(--status-restore);">0</div>
+    <div class="stat-card-lbl">Incidents Resolved</div>
+  </div>
+</div>
+
+<!-- ── Sites Table ── -->
+<div class="card sites-card">
+  <div class="sites-card-title">Monitored Environments</div>
+  <div class="table-wrapper">
+    <table id="sites-table">
+      <thead>
+        <tr>
+          <th>Site Label</th>
+          <th>Website URL</th>
+          <th>Status</th>
+          <th>Tamper Score</th>
+          <th>Last Scanned</th>
+          <th>Next Scan In</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="sites-table-body">
+        <tr>
+          <td colspan="7" class="empty-state">Loading monitored sites...</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ── Recent Incidents Table ── -->
+<div class="card incidents-card">
+  <div class="sites-card-title" style="color: var(--status-alert);">Recent Defacement Detections</div>
+  <div class="table-wrapper">
+    <table>
+      <thead>
+        <tr>
+          <th>Site</th>
+          <th>Detected Time</th>
+          <th>Tamper score</th>
+          <th>Status</th>
+          <th>Action Taken</th>
+        </tr>
+      </thead>
+      <tbody id="incidents-table-body">
+        <tr>
+          <td colspan="5" class="empty-state" style="padding: 30px 20px;">No defacements detected. System is safe.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/dashboard.js"></script>
+{% endblock %}

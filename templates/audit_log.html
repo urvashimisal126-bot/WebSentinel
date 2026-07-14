@@ -1,0 +1,700 @@
+{% extends "base.html" %}
+
+{% block title %}Incident Audit Log — WebSentinel{% endblock %}
+
+{% block active_log %}active{% endblock %}
+
+{% block styles %}
+<style>
+  .log-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 30px;
+    flex-wrap: wrap;
+    gap: 16px;
+  }
+  .log-header h1 { font-size: var(--fs-h2); }
+
+  /* Tab system */
+  .tab-bar {
+    display: flex;
+    gap: 4px;
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid var(--border-card);
+    padding: 4px;
+    border-radius: 12px;
+    margin-bottom: 24px;
+    width: fit-content;
+  }
+  .tab-btn {
+    background: transparent; border: none;
+    color: var(--text-muted);
+    font-size: var(--fs-label); font-weight: var(--fw-semi);
+    text-transform: uppercase; letter-spacing: var(--ls-label);
+    padding: 9px 20px; border-radius: 8px;
+    cursor: pointer;
+    transition: background 200ms ease, color 200ms ease;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .tab-btn.active {
+    background: rgba(255, 255, 255, 0.06);
+    color: #fff;
+    border: 1px solid rgba(255,255,255,0.08);
+  }
+  .tab-btn:hover:not(.active) { color: var(--text-secondary); }
+  .tab-badge {
+    background: rgba(255,138,0,0.15); border: 1px solid rgba(255,138,0,0.25);
+    color: #FF8A00; border-radius: 999px;
+    font-size: 10px; padding: 1px 7px; font-weight: 800;
+  }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* Filter bar */
+  .filter-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 24px;
+    gap: 16px; flex-wrap: wrap;
+  }
+  .filter-pills {
+    display: flex; gap: 10px;
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid var(--border-card);
+    padding: 4px; border-radius: 999px;
+  }
+  .filter-pill {
+    background: transparent; border: none;
+    color: var(--text-muted);
+    font-size: var(--fs-label); font-weight: var(--fw-semi);
+    text-transform: uppercase; letter-spacing: var(--ls-label);
+    padding: 8px 18px; border-radius: 999px;
+    cursor: pointer;
+    transition: background 200ms ease, color 200ms ease;
+  }
+  .filter-pill.active {
+    background: rgba(255,255,255,0.05); color: #fff;
+    border: 1px solid rgba(255,255,255,0.08);
+  }
+  .filter-pill:hover:not(.active) { color: var(--text-secondary); }
+
+  /* Pagination */
+  .pagination-row {
+    display: flex; justify-content: space-between;
+    align-items: center; margin-top: 30px;
+  }
+  .pagination-info { font-size: var(--fs-small); color: var(--text-muted); }
+  .pagination-btns { display: flex; gap: 12px; }
+
+  /* Event type badges */
+  .event-badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 3px 10px; border-radius: 6px;
+    font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em;
+  }
+  .event-register  { background: rgba(99,179,237,0.12); color: #63B3ED; border: 1px solid rgba(99,179,237,0.25); }
+  .event-baseline  { background: rgba(154,230,180,0.12); color: #68D391; border: 1px solid rgba(154,230,180,0.25); }
+  .event-scan      { background: rgba(255,138,0,0.10); color: #FF8A00; border: 1px solid rgba(255,138,0,0.25); }
+  .event-alert     { background: rgba(255,46,99,0.12); color: #FF2E63; border: 1px solid rgba(255,46,99,0.25); }
+  .event-restore   { background: rgba(14,159,110,0.12); color: #0E9F6E; border: 1px solid rgba(14,159,110,0.25); }
+  .event-delete    { background: rgba(160,160,160,0.10); color: #aaa; border: 1px solid rgba(160,160,160,0.2); }
+
+  /* Scan status badges */
+  .scan-safe  { background: rgba(14,159,110,0.12); color: #0E9F6E; border: 1px solid rgba(14,159,110,0.25); }
+  .scan-alert { background: rgba(255,46,99,0.12); color: #FF2E63; border: 1px solid rgba(255,46,99,0.25); }
+
+  /* ── Styled Modal (shared) ── */
+  .ws-overlay {
+    position: fixed; inset: 0; z-index: 8888;
+    background: rgba(0,0,0,0.75); backdrop-filter: blur(6px);
+    display: flex; align-items: center; justify-content: center;
+    opacity: 0; pointer-events: none; transition: opacity 0.2s ease;
+  }
+  .ws-overlay.open { opacity: 1; pointer-events: all; }
+  .ws-modal {
+    background: #0c0c0c; border: 1px solid rgba(255,255,255,0.07);
+    border-radius: 20px; padding: 36px; max-width: 440px; width: 90%;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.8);
+    transform: scale(0.92); transition: transform 0.25s cubic-bezier(0.34,1.56,0.64,1);
+  }
+  .ws-overlay.open .ws-modal { transform: scale(1); }
+  .ws-modal-icon {
+    width: 52px; height: 52px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    margin-bottom: 20px; font-size: 22px;
+  }
+  .ws-modal-icon.danger { background: rgba(255,46,99,0.15); border: 1px solid rgba(255,46,99,0.3); }
+  .ws-modal h3 { font-size: 18px; font-weight: 800; margin-bottom: 10px; }
+  .ws-modal p  { color: var(--text-muted); font-size: 14px; line-height: 1.6; margin-bottom: 24px; }
+  .ws-modal-actions { display: flex; gap: 12px; justify-content: flex-end; }
+</style>
+
+{% endblock %}
+
+{% block content %}
+<div class="log-header">
+  <div>
+    <h1>Incident Audit Log</h1>
+    <p style="color: var(--text-muted); font-size: var(--fs-small); margin-top: 4px;">Full audit trail of all security events, scans, and system actions.</p>
+  </div>
+  <div>
+    <button class="btn-primary" onclick="exportPDF()">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      Download PDF Report
+    </button>
+  </div>
+</div>
+
+<!-- ── Tab Bar ── -->
+<div class="tab-bar">
+  <button class="tab-btn active" id="tab-incidents" onclick="switchTab('incidents')">
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/></svg>
+    Incidents
+  </button>
+  <button class="tab-btn" id="tab-scans" onclick="switchTab('scans')">
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+    Scan History
+  </button>
+  <button class="tab-btn" id="tab-events" onclick="switchTab('events')">
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+    System Events
+  </button>
+</div>
+
+<!-- ════════════ TAB: INCIDENTS ════════════ -->
+<div class="tab-panel active" id="panel-incidents">
+  <div class="filter-bar">
+    <div class="filter-pills">
+      <button class="filter-pill active" id="pill-all" onclick="setIncidentFilter('all')">All</button>
+      <button class="filter-pill" id="pill-active" onclick="setIncidentFilter('active')">Active</button>
+      <button class="filter-pill" id="pill-resolved" onclick="setIncidentFilter('resolved')">Resolved</button>
+    </div>
+    <div style="display:flex; gap:10px; align-items:center;">
+      <button class="btn-ghost btn-sm" id="btn-delete-selected" onclick="deleteSelectedIncidents()" style="display:none; color:var(--status-alert); border-color:rgba(255,46,99,0.3);">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4h6v2"/></svg>
+        Delete Selected (<span id="selected-count">0</span>)
+      </button>
+      <button class="btn-ghost btn-sm" onclick="clearAllResolved()" style="color:var(--text-muted);">
+        Clear All Resolved
+      </button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:36px;">
+              <input type="checkbox" id="chk-select-all" onchange="toggleSelectAll(this.checked)"
+                style="cursor:pointer;accent-color:var(--accent-pink);width:14px;height:14px;">
+            </th>
+            <th>ID</th>
+            <th>Site Name</th>
+            <th>Website URL</th>
+            <th>Detected Time</th>
+            <th>Tamper Score</th>
+            <th>Resolved Time</th>
+            <th>Status</th>
+            <th>Action Taken</th>
+            <th style="width:60px;"></th>
+          </tr>
+        </thead>
+        <tbody id="audit-table-body">
+          <tr><td colspan="10" class="empty-state">Loading audit logs...</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="pagination-row">
+      <div class="pagination-info" id="inc-pagination-info">Showing 0 to 0 of 0 logs</div>
+      <div class="pagination-btns">
+        <button class="btn-ghost btn-sm" id="inc-btn-prev" onclick="incChangePage(-1)" disabled>&larr; Prev</button>
+        <button class="btn-ghost btn-sm" id="inc-btn-next" onclick="incChangePage(1)" disabled>Next &rarr;</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════ TAB: SCAN HISTORY ══════════════ -->
+<div class="tab-panel" id="panel-scans">
+  <div class="filter-bar">
+    <div style="flex:1;"></div>
+    <button class="btn-ghost btn-sm" onclick="clearScanHistory()" style="color:var(--status-alert); border-color:rgba(255,46,99,0.3);">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4h6v2"/></svg>
+      Clear History
+    </button>
+  </div>
+  <div class="card">
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Site Name</th>
+            <th>Scanned At</th>
+            <th>Tamper Score</th>
+            <th>HTML Score</th>
+            <th>Image Score</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="scans-table-body">
+          <tr><td colspan="7" class="empty-state">Loading scan history...</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="pagination-row">
+      <div class="pagination-info" id="scan-pagination-info">Showing 0 to 0 of 0 scans</div>
+      <div class="pagination-btns">
+        <button class="btn-ghost btn-sm" id="scan-btn-prev" onclick="scanChangePage(-1)" disabled>&larr; Prev</button>
+        <button class="btn-ghost btn-sm" id="scan-btn-next" onclick="scanChangePage(1)" disabled>Next &rarr;</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════ TAB: SYSTEM EVENTS ══════════════ -->
+<div class="tab-panel" id="panel-events">
+  <div class="filter-bar">
+    <div class="filter-pills">
+      <button class="filter-pill active" id="epill-all" onclick="setEventFilter('all')">All</button>
+      <button class="filter-pill" id="epill-register" onclick="setEventFilter('register')">Register</button>
+      <button class="filter-pill" id="epill-baseline" onclick="setEventFilter('baseline')">Baseline</button>
+      <button class="filter-pill" id="epill-scan" onclick="setEventFilter('scan')">Scan</button>
+      <button class="filter-pill" id="epill-alert" onclick="setEventFilter('alert')">Defacement</button>
+      <button class="filter-pill" id="epill-restore" onclick="setEventFilter('restore')">Restore</button>
+    </div>
+    <button class="btn-ghost btn-sm" onclick="clearSystemEvents()" style="color:var(--status-alert); border-color:rgba(255,46,99,0.3);">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4h6v2"/></svg>
+      Clear System Events
+    </button>
+  </div>
+
+  <div class="card">
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Event Type</th>
+            <th>Site</th>
+            <th>Timestamp</th>
+            <th>Message</th>
+          </tr>
+        </thead>
+        <tbody id="events-table-body">
+          <tr><td colspan="5" class="empty-state">Loading system events...</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="pagination-row">
+      <div class="pagination-info" id="evt-pagination-info">Showing 0 to 0 of 0 events</div>
+      <div class="pagination-btns">
+        <button class="btn-ghost btn-sm" id="evt-btn-prev" onclick="evtChangePage(-1)" disabled>&larr; Prev</button>
+        <button class="btn-ghost btn-sm" id="evt-btn-next" onclick="evtChangePage(1)" disabled>Next &rarr;</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Delete Confirmation Modal ── -->
+<div id="del-overlay" class="ws-overlay" onclick="closeDeleteModal()">
+  <div class="ws-modal" onclick="event.stopPropagation()" style="border-color:rgba(255,46,99,0.3);">
+    <div class="ws-modal-icon danger">🗑️</div>
+    <h3 style="color:#FF2E63;">Confirm Delete</h3>
+    <p id="del-modal-body"></p>
+    <div class="ws-modal-actions">
+      <button class="btn-ghost" onclick="closeDeleteModal()">Cancel</button>
+      <button class="btn-primary" onclick="execDelete()" style="background:var(--status-alert);box-shadow:none;">
+        Delete Permanently
+      </button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+
+{% block scripts %}
+<script>
+  // ── Tab state ────────────────────────────────────────
+  let activeTab = 'incidents';
+
+  function switchTab(tab) {
+      activeTab = tab;
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      document.getElementById(`tab-${tab}`).classList.add('active');
+      document.getElementById(`panel-${tab}`).classList.add('active');
+
+      if (tab === 'incidents') loadAuditLogs();
+      if (tab === 'scans')    loadScanLogs();
+      if (tab === 'events')   loadSystemEvents();
+  }
+
+  // ── Incidents tab ─────────────────────────────────────
+  let incFilter = 'all';
+  let incPage = 1;
+  const LIMIT = 20;
+
+  document.addEventListener('DOMContentLoaded', () => {
+      loadAuditLogs();
+  });
+
+  function setIncidentFilter(f) {
+      incFilter = f; incPage = 1;
+      document.querySelectorAll('#panel-incidents .filter-pill').forEach(p => p.classList.remove('active'));
+      document.getElementById(`pill-${f}`).classList.add('active');
+      loadAuditLogs();
+  }
+
+  function incChangePage(dir) { incPage += dir; loadAuditLogs(); }
+
+  function loadAuditLogs() {
+      fetch(`/api/audit?status=${incFilter}&page=${incPage}&limit=${LIMIT}`)
+          .then(r => r.json())
+          .then(res => {
+              if (res.success && res.data) {
+                  renderIncidents(res.data.incidents);
+                  updatePagination('inc', res.data.total, res.data.page, res.data.pages);
+              }
+          });
+  }
+
+  let selectedIncidentIds = new Set();
+
+
+  function renderIncidents(incidents) {
+      const tbody = document.getElementById('audit-table-body');
+      selectedIncidentIds.clear();
+      updateDeleteBar();
+
+      if (!incidents || incidents.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="10" class="empty-state" style="padding:50px 20px;">No matching incident logs.</td></tr>`;
+          return;
+      }
+      let html = '';
+      incidents.forEach(inc => {
+          const detected = new Date(inc.detected_at + 'Z').toLocaleString();
+          const resolved = inc.resolved_at
+              ? new Date(inc.resolved_at + 'Z').toLocaleString()
+              : '<span style="color: var(--text-muted);">Unresolved</span>';
+          const statusBadge = inc.is_resolved
+              ? '<span class="badge badge-safe">Resolved</span>'
+              : '<span class="badge badge-alert">Active</span>';
+          const action = inc.action_taken ? escapeHtml(inc.action_taken) : '<span style="color:var(--text-muted)">Awaiting Recovery</span>';
+          const siteLabel = inc.site_label || `Site #${inc.site_id}`;
+          html += `<tr id="inc-row-${inc.id}">
+              <td style="text-align:center;">
+                <input type="checkbox" class="inc-chk" data-id="${inc.id}"
+                  onchange="onIncidentCheck(${inc.id}, this.checked)"
+                  style="cursor:pointer;accent-color:var(--accent-pink);width:14px;height:14px;">
+              </td>
+              <td>#${inc.id}</td>
+              <td style="font-weight:700;">${escapeHtml(siteLabel)}</td>
+              <td><a href="${inc.site_url}" target="_blank" style="color:var(--text-secondary);opacity:.8;font-family:monospace;">${escapeHtml(inc.site_url)}</a></td>
+              <td>${detected}</td>
+              <td style="color:var(--status-alert);font-weight:bold;">${inc.tamper_score}%</td>
+              <td>${resolved}</td>
+              <td>${statusBadge}</td>
+              <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${action}</td>
+              <td style="text-align:center;">
+                <button class="btn-ghost btn-sm" onclick="confirmDeleteSingle(${inc.id}, '${escapeHtml(siteLabel)}')"
+                  title="Delete incident"
+                  style="color:var(--status-alert);padding:4px 8px;min-width:0;border-color:rgba(255,46,99,0.2);">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+                    <path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4h6v2"/>
+                  </svg>
+                </button>
+              </td>
+          </tr>`;
+      });
+      tbody.innerHTML = html;
+
+      // Reset select-all checkbox
+      const selectAll = document.getElementById('chk-select-all');
+      if (selectAll) selectAll.checked = false;
+  }
+
+  // ── Checkbox & selection helpers ─────────────────────
+  function onIncidentCheck(id, checked) {
+      if (checked) selectedIncidentIds.add(id);
+      else selectedIncidentIds.delete(id);
+      updateDeleteBar();
+  }
+
+  function toggleSelectAll(checked) {
+      document.querySelectorAll('.inc-chk').forEach(chk => {
+          chk.checked = checked;
+          const id = parseInt(chk.dataset.id);
+          if (checked) selectedIncidentIds.add(id);
+          else selectedIncidentIds.delete(id);
+      });
+      updateDeleteBar();
+  }
+
+  function updateDeleteBar() {
+      const btn = document.getElementById('btn-delete-selected');
+      const counter = document.getElementById('selected-count');
+      if (!btn) return;
+      const count = selectedIncidentIds.size;
+      counter.textContent = count;
+      btn.style.display = count > 0 ? 'inline-flex' : 'none';
+  }
+
+  // ── Delete actions ────────────────────────────────────
+  function confirmDeleteSingle(incId, siteLabel) {
+      showDeleteModal(
+          `Delete incident <strong>#${incId}</strong> for <strong>${escapeHtml(siteLabel)}</strong>?<br>
+           <span style="color:var(--text-muted);font-size:13px;">This will permanently remove this record and log the deletion to the audit trail.</span>`,
+          () => {
+              fetch(`/api/incidents/${incId}`, { method: 'DELETE' })
+                  .then(r => r.json())
+                  .then(res => {
+                      closeDeleteModal();
+                      if (res.success) {
+                          // Animate row out
+                          const row = document.getElementById(`inc-row-${incId}`);
+                          if (row) {
+                              row.style.transition = 'opacity 0.3s, transform 0.3s';
+                              row.style.opacity = '0';
+                              row.style.transform = 'translateX(30px)';
+                              setTimeout(() => loadAuditLogs(), 350);
+                          } else { loadAuditLogs(); }
+                      } else {
+                          closeDeleteModal();
+                          alert('Delete failed: ' + res.error);
+                      }
+                  })
+                  .catch(() => { closeDeleteModal(); alert('Network error.'); });
+          }
+      );
+  }
+
+  function deleteSelectedIncidents() {
+      const ids = [...selectedIncidentIds];
+      if (ids.length === 0) return;
+      showDeleteModal(
+          `Permanently delete <strong>${ids.length}</strong> selected incident(s)?<br>
+           <span style="color:var(--text-muted);font-size:13px;">This cannot be undone and will be logged to the audit trail.</span>`,
+          () => {
+              fetch('/api/incidents/bulk-delete', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ ids })
+              })
+              .then(r => r.json())
+              .then(res => {
+                  closeDeleteModal();
+                  loadAuditLogs();
+              })
+              .catch(() => { closeDeleteModal(); alert('Network error.'); });
+          }
+      );
+  }
+
+  function clearAllResolved() {
+      showDeleteModal(
+          `Delete <strong>all resolved</strong> incidents?<br>
+           <span style="color:var(--text-muted);font-size:13px;">Active incidents will not be affected. This will be logged to the audit trail.</span>`,
+          () => {
+              fetch('/api/incidents/bulk-delete', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ scope: 'resolved' })
+              })
+              .then(r => r.json())
+              .then(res => {
+                  closeDeleteModal();
+                  loadAuditLogs();
+              })
+              .catch(() => { closeDeleteModal(); alert('Network error.'); });
+          }
+      );
+  }
+
+  // ── Delete Confirmation Modal ─────────────────────────
+  let _deleteCallback = null;
+
+  function showDeleteModal(bodyHtml, onConfirm) {
+      document.getElementById('del-modal-body').innerHTML = bodyHtml;
+      _deleteCallback = onConfirm;
+      document.getElementById('del-overlay').classList.add('open');
+  }
+
+  function closeDeleteModal() {
+      document.getElementById('del-overlay').classList.remove('open');
+      _deleteCallback = null;
+  }
+
+  function execDelete() {
+      if (_deleteCallback) _deleteCallback();
+  }
+
+
+
+  // ── Scan History tab ──────────────────────────────────
+  let scanPage = 1;
+
+  function scanChangePage(dir) { scanPage += dir; loadScanLogs(); }
+
+  function loadScanLogs() {
+      fetch(`/api/scan-logs?page=${scanPage}&limit=${LIMIT}`)
+          .then(r => r.json())
+          .then(res => {
+              if (res.success && res.data) {
+                  renderScanLogs(res.data.logs);
+                  updatePagination('scan', res.data.total, res.data.page, res.data.pages);
+              }
+          });
+  }
+
+  function renderScanLogs(logs) {
+      const tbody = document.getElementById('scans-table-body');
+      if (!logs || logs.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="7" class="empty-state" style="padding:50px 20px;">No scan logs found.</td></tr>`;
+          return;
+      }
+      let html = '';
+      logs.forEach(log => {
+          const scannedAt = new Date(log.scanned_at + 'Z').toLocaleString();
+          const statusCls = log.status === 'alert' ? 'scan-alert' : 'scan-safe';
+          const statusLabel = log.status === 'alert' ? 'Defaced' : 'Safe';
+          html += `<tr>
+              <td>#${log.id}</td>
+              <td style="font-weight:700;">${escapeHtml(log.site_label || '')}</td>
+              <td>${scannedAt}</td>
+              <td style="color:${log.status==='alert'?'var(--status-alert)':'var(--status-safe)'};font-weight:bold;">${log.tamper_score}%</td>
+              <td>${log.html_score}%</td>
+              <td>${log.image_score}%</td>
+              <td><span class="event-badge ${statusCls}">${statusLabel}</span></td>
+          </tr>`;
+      });
+      tbody.innerHTML = html;
+  }
+
+  // ── System Events tab ─────────────────────────────────
+  let evtFilter = 'all';
+  let evtPage = 1;
+
+  function setEventFilter(f) {
+      evtFilter = f; evtPage = 1;
+      document.querySelectorAll('#panel-events .filter-pill').forEach(p => p.classList.remove('active'));
+      document.getElementById(`epill-${f}`).classList.add('active');
+      loadSystemEvents();
+  }
+
+  function evtChangePage(dir) { evtPage += dir; loadSystemEvents(); }
+
+  function loadSystemEvents() {
+      const url = evtFilter === 'all'
+          ? `/api/audit-events?page=${evtPage}&limit=${LIMIT}`
+          : `/api/audit-events?event_type=${evtFilter}&page=${evtPage}&limit=${LIMIT}`;
+      fetch(url)
+          .then(r => r.json())
+          .then(res => {
+              if (res.success && res.data) {
+                  renderEvents(res.data.events);
+                  updatePagination('evt', res.data.total, res.data.page, res.data.pages);
+              }
+          });
+  }
+
+  function renderEvents(events) {
+      const tbody = document.getElementById('events-table-body');
+      if (!events || events.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="5" class="empty-state" style="padding:50px 20px;">No system events found.</td></tr>`;
+          return;
+      }
+      const typeMap = {
+          register: ['Register', 'event-register'],
+          baseline: ['Baseline', 'event-baseline'],
+          scan:     ['Scan',     'event-scan'],
+          alert:    ['Defacement', 'event-alert'],
+          restore:  ['Restore',  'event-restore'],
+          delete:   ['Delete',   'event-delete'],
+      };
+      let html = '';
+      events.forEach(evt => {
+          const ts = new Date(evt.created_at + 'Z').toLocaleString();
+          const [label, cls] = typeMap[evt.event_type] || [evt.event_type, 'event-scan'];
+          html += `<tr>
+              <td>#${evt.id}</td>
+              <td><span class="event-badge ${cls}">${label}</span></td>
+              <td style="font-weight:700;">${escapeHtml(evt.site_label || `Site #${evt.site_id}`)}</td>
+              <td>${ts}</td>
+              <td style="color:var(--text-secondary);font-size:13px;">${escapeHtml(evt.message)}</td>
+          </tr>`;
+      });
+      tbody.innerHTML = html;
+  }
+
+  // ── Shared pagination updater ─────────────────────────
+  function updatePagination(prefix, total, page, pages) {
+      const limit = LIMIT;
+      const start = total === 0 ? 0 : (page - 1) * limit + 1;
+      const end = Math.min(page * limit, total);
+      const labelMap = { inc: 'threat incidents', scan: 'scan logs', evt: 'system events' };
+      document.getElementById(`${prefix}-pagination-info`).innerText =
+          `Showing ${start} to ${end} of ${total} ${labelMap[prefix]}`;
+      document.getElementById(`${prefix}-btn-prev`).disabled = page <= 1;
+      document.getElementById(`${prefix}-btn-next`).disabled = page >= pages || pages === 0;
+  }
+
+  function exportPDF() {
+      window.location.href = `/api/audit?status=${incFilter}&export=pdf`;
+  }
+
+  function escapeHtml(str) {
+      if (!str) return '';
+      return str.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
+                .replace(/"/g,"&quot;").replace(/'/g,"&#039;");
+  }
+
+  // ── Clear Scan History ────────────────────────────────
+  function clearScanHistory() {
+      showDeleteModal(
+          `Clear <strong>all scan history</strong>?<br>
+           <span style="color:var(--text-muted);font-size:13px;">This will permanently delete every scan log entry across all sites. Defacement detection history will be wiped.</span>`,
+          () => {
+              fetch('/api/scan-logs/clear', { method: 'DELETE' })
+                  .then(r => r.json())
+                  .then(res => {
+                      closeDeleteModal();
+                      if (res.success) {
+                          scanPage = 1;
+                          loadScanLogs();
+                      } else {
+                          alert('Clear failed: ' + res.error);
+                      }
+                  })
+                  .catch(() => { closeDeleteModal(); alert('Network error.'); });
+          }
+      );
+  }
+
+  // ── Clear System Events ───────────────────────────────
+  function clearSystemEvents() {
+      showDeleteModal(
+          `Clear <strong>all system events</strong>?<br>
+           <span style="color:var(--text-muted);font-size:13px;">This will permanently delete every audit event entry including registration, scan, restore, and defacement logs.</span>`,
+          () => {
+              fetch('/api/audit-events/clear', { method: 'DELETE' })
+                  .then(r => r.json())
+                  .then(res => {
+                      closeDeleteModal();
+                      if (res.success) {
+                          evtPage = 1;
+                          loadAuditEvents();
+                      } else {
+                          alert('Clear failed: ' + res.error);
+                      }
+                  })
+                  .catch(() => { closeDeleteModal(); alert('Network error.'); });
+          }
+      );
+  }
+</script>
+{% endblock %}

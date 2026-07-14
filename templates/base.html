@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}WebSentinel{% endblock %}</title>
+  <!-- Main Stylesheet -->
+  <link rel="stylesheet" href="/styles/tokens.css">
+  {% block styles %}{% endblock %}
+</head>
+<body>
+  <!-- Background Particles Canvas -->
+  <canvas id="particle-canvas"></canvas>
+
+  <!-- Sticky Glassmorphic Navbar -->
+  <header class="navbar">
+    <a href="/" class="navbar-brand">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M12 2L2 7L12 12L22 7L12 2Z" fill="url(#brand-grad)" stroke="#FF007A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M2 17L12 22L22 17" stroke="#FF6B00" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M2 12L12 17L22 12" stroke="#FF8A00" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        <defs>
+          <linearGradient id="brand-grad" x1="2" y1="7" x2="22" y2="7" gradientUnits="userSpaceOnUse">
+            <stop stop-color="#FF007A"/>
+            <stop offset="1" stop-color="#FF6B00"/>
+          </linearGradient>
+        </defs>
+      </svg>
+      WS <span>WebSentinel</span>
+    </a>
+    
+    <nav class="navbar-links">
+      <a href="/dashboard" class="navbar-link {% block active_dashboard %}{% endblock %}">Dashboard</a>
+      <a href="/log" class="navbar-link {% block active_log %}{% endblock %}">Incident Log</a>
+      <a href="/add" class="btn-primary btn-sm">Add Site</a>
+    </nav>
+  </header>
+
+  <!-- Conditional Ambient Hero Glow (defined in child pages, e.g. index.html) -->
+  {% block hero_glow %}{% endblock %}
+
+  <!-- Main Content Wrapper with fade-in class -->
+  <main class="fade-in">
+    {% block content %}{% endblock %}
+  </main>
+
+  <!-- Particle Animation Script -->
+  <script>
+    (function(){
+      const c = document.getElementById('particle-canvas');
+      if (!c) return;
+      const ctx = c.getContext('2d');
+      let W, H, pts = [];
+      function resize(){ W = c.width = window.innerWidth; H = c.height = window.innerHeight; }
+      function init(){
+        pts = Array.from({length: 80}, () => ({
+          x: Math.random()*W, y: Math.random()*H,
+          r: Math.random()*1.2+0.3,
+          vx: (Math.random()-0.5)*0.18, vy: (Math.random()-0.5)*0.18,
+          o: Math.random()*0.5+0.1
+        }));
+      }
+      function draw(){
+        ctx.clearRect(0,0,W,H);
+        pts.forEach(p => {
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI*2);
+          ctx.fillStyle = `rgba(255,255,255,${p.o})`;
+          ctx.fill();
+          p.x += p.vx; p.y += p.vy;
+          if(p.x<0||p.x>W) p.vx*=-1;
+          if(p.y<0||p.y>H) p.vy*=-1;
+        });
+        requestAnimationFrame(draw);
+      }
+      resize(); init(); draw();
+      window.addEventListener('resize', ()=>{ resize(); init(); });
+    })();
+  </script>
+  
+  {% block scripts %}{% endblock %}
+</body>
+</html>

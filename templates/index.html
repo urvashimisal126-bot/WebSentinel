@@ -1,0 +1,331 @@
+{% extends "base.html" %}
+
+{% block title %}WebSentinel — Real-Time Web Defacement Detection & Recovery{% endblock %}
+
+{% block styles %}
+<style>
+  /* Landing page specific layout styles */
+  .hero-container {
+    text-align: center;
+    position: relative;
+    padding: 100px 0 0 0;
+    /* Extra bottom space so hemisphere has room */
+    margin-bottom: 0;
+  }
+  
+  .hero-title {
+    font-size: var(--fs-hero);
+    line-height: 1.0;
+    margin-bottom: 24px;
+    font-weight: 800;
+    white-space: pre-line;
+    position: relative;
+    z-index: 2;
+  }
+  
+  .hero-subtitle {
+    font-size: 18px;
+    color: var(--text-secondary);
+    max-width: 600px;
+    margin: 0 auto 40px auto;
+    position: relative;
+    z-index: 2;
+  }
+  
+  .hero-buttons {
+    display: flex;
+    justify-content: center;
+    gap: 20px;
+    margin-bottom: 0;
+    position: relative;
+    z-index: 2;
+  }
+
+  /* === DARKTRACE-STYLE HEMISPHERE GLOW === */
+  .hero-hemisphere-wrapper {
+    position: relative;
+    width: 100%;
+    height: 320px;
+    margin-top: -20px;
+    overflow: visible;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .hero-hemisphere {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -30%);
+    width: 700px;
+    height: 340px;
+    background: radial-gradient(
+      ellipse 70% 55% at 50% 60%,
+      rgba(255, 140, 0, 0.90) 0%,
+      rgba(255, 100, 0, 0.70) 20%,
+      rgba(255, 60, 0, 0.40) 45%,
+      rgba(200, 40, 0, 0.12) 70%,
+      transparent 100%
+    );
+    filter: blur(28px);
+    border-radius: 50%;
+    animation: hemisphere-breathe 4s ease-in-out infinite;
+  }
+
+  /* Soft secondary pink bloom layered on top */
+  .hero-hemisphere::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(
+      ellipse 50% 40% at 50% 65%,
+      rgba(255, 0, 122, 0.25) 0%,
+      transparent 70%
+    );
+    filter: blur(10px);
+  }
+
+  @keyframes hemisphere-breathe {
+    0%, 100% { opacity: 1; transform: translate(-50%, -30%) scaleX(1); }
+    50%       { opacity: 0.82; transform: translate(-50%, -30%) scaleX(1.04); }
+  }
+
+  /* Grid Layouts */
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 24px;
+    margin-bottom: 100px;
+  }
+
+  .section-title-wrapper {
+    text-align: center;
+    margin-bottom: 50px;
+  }
+
+  .section-title {
+    font-size: var(--fs-h2);
+    margin-bottom: 12px;
+  }
+
+  .section-subtitle {
+    color: var(--text-muted);
+    font-size: var(--fs-body);
+  }
+
+  .how-it-works-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 28px;
+    margin-bottom: 120px;
+  }
+
+  .step-number {
+    font-size: 40px;
+    font-weight: 800;
+    background: linear-gradient(90deg, #FF007A, #FF6B00);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 10px;
+  }
+
+  .features-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 24px;
+    margin-bottom: 120px;
+  }
+
+  .feature-icon {
+    width: 48px;
+    height: 48px;
+    border-radius: var(--radius-sm);
+    background: rgba(255, 0, 122, 0.05);
+    border: 1px solid rgba(255, 0, 122, 0.15);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 20px;
+    color: var(--accent-pink);
+  }
+
+  .feature-title {
+    font-size: var(--fs-h3);
+    margin-bottom: 10px;
+  }
+
+  .feature-desc {
+    color: var(--text-secondary);
+    font-size: var(--fs-small);
+  }
+
+  /* CTA Banner */
+  .cta-banner {
+    background: linear-gradient(135deg, rgba(255, 0, 122, 0.03) 0%, rgba(255, 107, 0, 0.03) 100%);
+    border: 1px solid var(--border-card);
+    border-radius: var(--radius-card);
+    padding: 60px 40px;
+    text-align: center;
+    box-shadow: var(--glow-card);
+    position: relative;
+    margin-bottom: 40px;
+  }
+
+  .cta-title {
+    font-size: var(--fs-h2);
+    margin-bottom: 16px;
+  }
+
+  .cta-text {
+    color: var(--text-secondary);
+    max-width: 500px;
+    margin: 0 auto 30px auto;
+  }
+</style>
+{% endblock %}
+
+{% block hero_glow %}{% endblock %}
+
+{% block content %}
+<div class="hero-container">
+  <span class="label-pill">Real-Time Integrity Protection</span>
+  <h1 class="hero-title">Detect. Inspect.<br><span class="gradient-text">Restore.</span></h1>
+  <p class="hero-subtitle">WebSentinel monitors your websites 24/7 and automatically restores them back to baseline clean state before anyone notices.</p>
+  
+  <div class="hero-buttons">
+    <a href="/add" class="btn-primary">Start Monitoring &rarr;</a>
+    <a href="#how-it-works" class="btn-ghost">How It Works</a>
+  </div>
+
+  <!-- Darktrace-style orange hemisphere glow below CTA buttons -->
+  <div class="hero-hemisphere-wrapper">
+    <div class="hero-hemisphere"></div>
+  </div>
+</div>
+
+<!-- Stats Row (add top margin to clear the hemisphere) -->
+<div style="margin-top: 40px;"></div>
+<div class="stats-row">
+  <div class="card glow-pulse">
+    <div style="font-size: 36px; font-weight: 800; color: var(--accent-pink); margin-bottom: 8px;">60s</div>
+    <div style="color: var(--text-primary); font-weight: var(--fw-semi); font-size: var(--fs-small);">Default Scan Interval</div>
+    <p style="color: var(--text-muted); font-size: var(--fs-label); margin-top: 4px;">Configurable scanning cycles run in the background.</p>
+  </div>
+  
+  <div class="card glow-pulse">
+    <div style="font-size: 36px; font-weight: 800; color: var(--accent-orange); margin-bottom: 8px;">Dual-Layer</div>
+    <div style="color: var(--text-primary); font-weight: var(--fw-semi); font-size: var(--fs-small);">HTML + Visual Diff</div>
+    <p style="color: var(--text-muted); font-size: var(--fs-label); margin-top: 4px;">Compares both the code structure and pixel layout.</p>
+  </div>
+
+  <div class="card glow-pulse">
+    <div style="font-size: 36px; font-weight: 800; color: var(--status-restore); margin-bottom: 8px;">1-Click</div>
+    <div style="color: var(--text-primary); font-weight: var(--fw-semi); font-size: var(--fs-small);">Instant Recovery</div>
+    <p style="color: var(--text-muted); font-size: var(--fs-label); margin-top: 4px;">Revert visual and code defacement immediately.</p>
+  </div>
+
+  <div class="card glow-pulse">
+    <div style="font-size: 36px; font-weight: 800; color: var(--status-safe); margin-bottom: 8px;">100%</div>
+    <div style="color: var(--text-primary); font-weight: var(--fw-semi); font-size: var(--fs-small);">Audit Coverage</div>
+    <p style="color: var(--text-muted); font-size: var(--fs-label); margin-top: 4px;">A complete, immutable history of website defacement events.</p>
+  </div>
+</div>
+
+<!-- How It Works Section -->
+<div id="how-it-works" class="section-title-wrapper" style="padding-top: 80px;">
+  <span class="label-pill">Process Flow</span>
+  <h2 class="section-title">Automated Defacement Resolution</h2>
+  <p class="section-subtitle">WebSentinel's protection engine continuously evaluates your environments.</p>
+</div>
+
+<div class="how-it-works-grid">
+  <div class="card">
+    <div class="step-number">01</div>
+    <h3 style="margin-bottom: 12px;">Capture Baseline</h3>
+    <p style="color: var(--text-secondary); font-size: var(--fs-small); line-height: 1.6;">Register any website (or local mock site). WebSentinel takes an immutable screenshot baseline and captures the clean HTML structure.</p>
+  </div>
+
+  <div class="card">
+    <div class="step-number">02</div>
+    <h3 style="margin-bottom: 12px;">Continuous Audits</h3>
+    <p style="color: var(--text-secondary); font-size: var(--fs-small); line-height: 1.6;">The background task fetches live code and takes fresh screenshots. Differences are run through visual hashing & sequence algorithms to produce a tamper score.</p>
+  </div>
+
+  <div class="card">
+    <div class="step-number">03</div>
+    <h3 style="margin-bottom: 12px;">Deface Recovery</h3>
+    <p style="color: var(--text-secondary); font-size: var(--fs-small); line-height: 1.6;">If defacement crosses thresholds, click "Restore" in the dashboard to copy clean baseline files back and resolve the incident.</p>
+  </div>
+</div>
+
+<!-- Features Section -->
+<div class="section-title-wrapper">
+  <span class="label-pill">Core Features</span>
+  <h2 class="section-title">Visualized Protection Console</h2>
+  <p class="section-subtitle">WebSentinel includes advanced tools for cyber security inspection.</p>
+</div>
+
+<div class="features-grid">
+  <!-- Feature 1 -->
+  <div class="card">
+    <div class="feature-icon">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+    </div>
+    <h4 class="feature-title">Real-Time Detection</h4>
+    <p class="feature-desc">Active monitoring using background jobs scanning at flexible intervals starting from 30 seconds.</p>
+  </div>
+  
+  <!-- Feature 2 -->
+  <div class="card">
+    <div class="feature-icon">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+    </div>
+    <h4 class="feature-title">Visual Diff View</h4>
+    <p class="feature-desc">Heatmap comparisons showing exactly where the canvas changed pixel-by-pixel (RGB difference mapping).</p>
+  </div>
+
+  <!-- Feature 3 -->
+  <div class="card">
+    <div class="feature-icon">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+    </div>
+    <h4 class="feature-title">One-Click Restore</h4>
+    <p class="feature-desc">Roll back code defacement immediately and restore the active system directly from baseline assets.</p>
+  </div>
+
+  <!-- Feature 4 -->
+  <div class="card">
+    <div class="feature-icon">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+    </div>
+    <h4 class="feature-title">Audit History Log</h4>
+    <p class="feature-desc">Full paginated history log of incident detections, actions, and resolution metrics with PDF export capabilities.</p>
+  </div>
+
+  <!-- Feature 5 -->
+  <div class="card">
+    <div class="feature-icon">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+    </div>
+    <h4 class="feature-title">Structural HTML Diff</h4>
+    <p class="feature-desc">Interactive side-by-side code diff highlighting injected markup and removed elements.</p>
+  </div>
+
+  <!-- Feature 6 -->
+  <div class="card">
+    <div class="feature-icon">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+    </div>
+    <h4 class="feature-title">Attack Simulation</h4>
+    <p class="feature-desc">Run standard simulation command scripts to deface targets locally and test the detection pipeline.</p>
+  </div>
+</div>
+
+<!-- CTA Section -->
+<div class="cta-banner">
+  <h2 class="cta-title">Your Systems Are Under Constant Threat</h2>
+  <p class="cta-text">Enter the administration panel to manage monitored URLs, check current safety levels, and perform immediate threat resolution.</p>
+  <a href="/dashboard" class="btn-primary">Open Security Dashboard &rarr;</a>
+</div>
+{% endblock %}
